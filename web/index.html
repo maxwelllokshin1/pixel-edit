@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel Edit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="group">
+    <button data-cmd="new">New</button><button data-cmd="open">Open</button><button data-cmd="import" data-tip="Add picture|Upload a picture into this project as a new layer.">Add picture</button><button data-cmd="save">Save</button><button data-cmd="export" data-tip="Export PNG|Save a picture you can post or use in a game, at 1x to 32x size.">Export</button>
+  </div>
+  <div class="group"><button data-cmd="undo" id="undo">Undo</button><button data-cmd="redo" id="redo">Redo</button></div>
+  <div class="group">
+    <button data-cmd="resize" data-tip="Resize|Scale the art, or add and trim space around it.">Resize</button><button data-cmd="crop" data-tip="Crop|Trim the project to the selected area.">Crop</button><button data-cmd="flipH" data-tip="Flip sideways|Flips the selection, or the whole layer.">Flip ↔</button><button data-cmd="flipV" data-tip="Flip upside down|Flips the selection, or the whole layer.">Flip ↕</button><button data-cmd="rotate" data-tip="Rotate|Turns the whole project a quarter turn clockwise.">Rotate</button>
+  </div>
+</header>
+<main>
+  <aside id="left">
+    <section><h2>Tools</h2><div id="tools"></div><div id="options"></div></section>
+    <section><h2>Layers <span class="acts"><button class="mini" data-cmd="layerAdd" aria-label="Add layer" data-tip="Add layer">+</button><button class="mini" data-cmd="layerDup" aria-label="Copy layer" data-tip="Copy layer">⧉</button><button class="mini" data-cmd="layerUp" aria-label="Move layer up" data-tip="Move layer up">▲</button><button class="mini" data-cmd="layerDown" aria-label="Move layer down" data-tip="Move layer down">▼</button><button class="mini" data-cmd="layerDel" aria-label="Delete layer" data-tip="Delete layer">×</button></span></h2>
+      <div id="layers"></div>
+      <label class="row">Opacity <input type="range" id="lop" min="0" max="100"><output id="lopv"></output></label>
+    </section>
+    <section><h2>Palette <span class="acts"><button class="mini" id="paladd" aria-label="Add color to palette" data-tip="Add main color">+</button><button class="mini" id="palgrab" aria-label="Get colors from art" data-tip="Get colors from art|Replaces the palette with the colors used most in your project.">↺</button></span></h2><div id="palette"></div></section>
+  </aside>
+  <div id="stage"><canvas id="view" aria-label="Drawing area"></canvas><div id="toast" role="status"></div></div>
+  <aside id="right">
+    <section><h2>Color</h2>
+      <canvas id="wheel" width="92" height="92" aria-label="Color wheel"></canvas>
+      <div id="colorrow">
+        <div id="chips"><button id="chip2" aria-label="Second color"></button><button id="chip1" aria-label="Main color"></button></div>
+        <div><label>Hex <input id="hex" maxlength="7" spellcheck="false" autocomplete="off"></label><div id="rgb"></div></div>
+        <button class="mini" id="swap" aria-label="Swap colors" data-tip="Swap colors|Left click draws with the main color, right click with the second. Key: X">⇄</button>
+      </div>
+    </section>
+    <section><h2>Goes well with <button id="basechip" class="swatch" aria-label="Your color"></button></h2>
+      <div class="row"><select id="scheme" aria-label="Matching style"></select><span class="stepper"><button class="mini" id="less" aria-label="Fewer colors">−</button><output id="count"></output><button class="mini" id="more" aria-label="More colors">+</button></span></div>
+      <div id="matches"></div>
+      <button id="rebase" hidden>Match current color</button>
+    </section>
+    <section><h2>Gradients</h2><div id="grads"></div></section>
+  </aside>
+</main>
+<footer><span id="pos"></span><span id="dims"></span><span id="zoomer"><button class="mini" data-cmd="zoomOut" aria-label="Zoom out">−</button><output id="zoom"></output><button class="mini" data-cmd="zoomIn" aria-label="Zoom in">+</button><button data-cmd="fit">Fit</button><button data-cmd="grid" id="gridbtn">Grid</button></span></footer>
+<div id="tip" role="tooltip" hidden></div>
+<script src="color.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
