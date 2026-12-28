@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=1100">
 <title>Pixel Edit</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +13,7 @@
   </div>
   <div class="group"><button data-cmd="undo" id="undo">Undo</button><button data-cmd="redo" id="redo">Redo</button></div>
   <div class="group">
-    <button data-cmd="resize" data-tip="Resize|Scale the art, or add and trim space around it.">Resize</button><button data-cmd="crop" data-tip="Crop|Trim the project to the selected area.">Crop</button><button data-cmd="flipH" data-tip="Flip sideways|Flips the selection, or the whole layer.">Flip ↔</button><button data-cmd="flipV" data-tip="Flip upside down|Flips the selection, or the whole layer.">Flip ↕</button><button data-cmd="rotate" data-tip="Rotate|Turns the whole project a quarter turn clockwise.">Rotate</button>
+    <button data-cmd="resize" data-tip="Resize|Scale the art, or add and trim space around it.">Resize</button><button data-cmd="crop" data-tip="Crop|Trim the project to the selected area.">Crop</button><button data-cmd="flipH" data-tip="Flip sideways|Flips the selection, or the whole layer.">Flip ↔</button><button data-cmd="flipV" data-tip="Flip upside down|Flips the selection, or the whole layer.">Flip ↕</button><button data-cmd="rotate" data-tip="Rotate|A quarter turn clockwise: the selection, or the whole project if nothing is selected.">Rotate</button><button data-cmd="recolor" data-tip="Swap color|Change one color into another, in every frame at once.">Swap color</button>
   </div>
 </header>
 <main>
@@ -22,9 +23,22 @@
       <div id="layers"></div>
       <label class="row">Opacity <input type="range" id="lop" min="0" max="100"><output id="lopv"></output></label>
     </section>
-    <section><h2>Palette <span class="acts"><button class="mini" id="paladd" aria-label="Add color to palette" data-tip="Add main color">+</button><button class="mini" id="palgrab" aria-label="Get colors from art" data-tip="Get colors from art|Replaces the palette with the colors used most in your project.">↺</button></span></h2><div id="palette"></div></section>
+    <section><h2>Palette <span class="acts"><button class="mini" data-cmd="palettes" aria-label="Choose a palette" data-tip="Choose a palette|Ready-made palettes, or load a palette file.">≡</button><button class="mini" id="paladd" aria-label="Add color to palette" data-tip="Add main color">+</button><button class="mini" id="palgrab" aria-label="Get colors from art" data-tip="Get colors from art|Replaces the palette with the colors used most in your project.">↺</button></span></h2><div id="palette"></div><button id="twins" class="note" hidden></button></section>
   </aside>
-  <div id="stage"><canvas id="view" aria-label="Drawing area"></canvas><div id="toast" role="status"></div></div>
+  <div id="mid">
+    <div id="stage"><canvas id="view" aria-label="Drawing area"></canvas><canvas id="mini" hidden data-tip="Actual size|Click to change between 1x, 2x and 3x."></canvas><div id="toast" role="status"></div></div>
+    <div id="timeline">
+      <div class="bar">
+        <button data-cmd="play" id="play" data-tip="Play or stop|Key: P">Play</button>
+        <span class="acts"><button class="mini" data-cmd="frameAdd" aria-label="Add empty frame" data-tip="Add empty frame">+</button><button class="mini" data-cmd="frameDup" aria-label="Copy frame" data-tip="Copy frame|Copy the picture, then change it a little. That is how you animate.">⧉</button><button class="mini" data-cmd="frameLeft" aria-label="Move frame earlier" data-tip="Move frame earlier">◀</button><button class="mini" data-cmd="frameRight" aria-label="Move frame later" data-tip="Move frame later">▶</button><button class="mini" data-cmd="frameDel" aria-label="Delete frame" data-tip="Delete frame">×</button></span>
+        <label id="speed" data-tip="Speed|Frames shown each second. 8 to 12 suits most pixel art.">Speed <input type="range" id="fps" min="1" max="50"><output id="fpsv"></output></label>
+        <span class="stepper" data-tip="Hold|Keeps this frame on screen longer. 3x means three beats instead of one.">Hold <button class="mini" data-cmd="holdLess" aria-label="Hold frame for less time">−</button><output id="holdv"></output><button class="mini" data-cmd="holdMore" aria-label="Hold frame longer">+</button></span>
+        <label id="ghostlab" data-tip="Ghost|Shows the frame before this one faintly, so you can line up movement."><input type="checkbox" id="ghost"> Ghost</label>
+        <span class="group" data-tip="Animations|Give a run of frames a name, such as walk or jump. Pick a name to play and export only those frames."><select id="anim" aria-label="Animation to play"></select><button data-cmd="nameFrames">Name</button></span>
+      </div>
+      <div class="strip2"><div id="frames"></div><span class="group" id="gifbtn"><button data-cmd="sheet" data-tip="Sprite sheet|All frames in one PNG, for game engines.">Sheet</button><button data-cmd="gif">Make GIF</button></span></div>
+    </div>
+  </div>
   <aside id="right">
     <section><h2>Color</h2>
       <canvas id="wheel" width="92" height="92" aria-label="Color wheel"></canvas>
@@ -33,6 +47,7 @@
         <div><label>Hex <input id="hex" maxlength="7" spellcheck="false" autocomplete="off"></label><div id="rgb"></div></div>
         <button class="mini" id="swap" aria-label="Swap colors" data-tip="Swap colors|Left click draws with the main color, right click with the second. Key: X">⇄</button>
       </div>
+      <div id="close" class="note" hidden>Your two colors look almost the same.</div>
     </section>
     <section><h2>Goes well with <button id="basechip" class="swatch" aria-label="Your color"></button></h2>
       <div class="row"><select id="scheme" aria-label="Matching style"></select><span class="stepper"><button class="mini" id="less" aria-label="Fewer colors">−</button><output id="count"></output><button class="mini" id="more" aria-label="More colors">+</button></span></div>
@@ -42,9 +57,13 @@
     <section><h2>Gradients</h2><div id="grads"></div></section>
   </aside>
 </main>
-<footer><span id="pos"></span><span id="dims"></span><span id="zoomer"><button class="mini" data-cmd="zoomOut" aria-label="Zoom out">−</button><output id="zoom"></output><button class="mini" data-cmd="zoomIn" aria-label="Zoom in">+</button><button data-cmd="fit">Fit</button><button data-cmd="grid" id="gridbtn">Grid</button></span></footer>
+<footer><span id="pos"></span><span id="dims"></span><span id="zoomer"><button class="mini" data-cmd="zoomOut" aria-label="Zoom out">−</button><output id="zoom"></output><button class="mini" data-cmd="zoomIn" aria-label="Zoom in">+</button><button data-cmd="fit">Fit</button><button data-cmd="mini" id="minibtn" data-tip="Preview|Shows your art at its actual size.">Preview</button><button data-cmd="tile" id="tilebtn" data-tip="Tile mode|Repeats your art on every side, so you can spot seams. Drawing wraps around the edges.">Tile</button><button data-cmd="grid" id="gridbtn">Grid</button></span></footer>
 <div id="tip" role="tooltip" hidden></div>
+<script src="compat.js"></script>
+<script src="browser.js"></script>
 <script src="color.js"></script>
+<script src="gif.js"></script>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

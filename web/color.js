@@ -144,6 +144,36 @@ const Color = (() => {
       make('two', 'Your two colors', steps([base, second], count), 'Blends from this color to your second color. Change the second color to make your own.')
     ];
   }
-  return { clamp, parseHex, rgb, hsvToHex, hexToHsv, hexToHsl, hslToHex, mix, name, matches, gradients, SCHEMES };
+  // How different two colors look: 0 is identical, black to white is 1.
+  const distance = (a, b) => { const x = toLab(a), y = toLab(b); return Math.hypot(...x.map((v, i) => v - y[i])); };
+  function lookalikes(list, limit = 0.035) {
+    const out = [];
+    list.forEach((a, i) => list.slice(i + 1).forEach(b => { if (a !== b && distance(a, b) < limit) out.push([a, b]); }));
+    return out;
+  }
+  const lightness = h => toLab(h)[0];
+
+  // Reads .hex, .gpl (GIMP), .pal (JASC) and Paint.NET .txt palettes.
+  function parsePalette(text) {
+    const out = [], lines = text.split(/\r?\n/).map(l => l.trim()), jasc = /^JASC-PAL/i.test(lines[0]), triples = jasc || /^GIMP Palette/i.test(lines[0]);
+    for (const l of jasc ? lines.slice(3) : lines) {
+      const n = triples && l.match(/^(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(\s|$)/), h = !triples && l.match(/^#?([0-9a-f]{2})?([0-9a-f]{6})$/i);
+      const c = n && n.slice(1, 4).every(v => v < 256) ? hex(+n[1], +n[2], +n[3]) : h ? '#' + h[2].toUpperCase() : null;
+      if (c && !out.includes(c)) out.push(c);
+    }
+    return out;
+  }
+  const PALETTES = {
+    'Sweetie 16': '1A1C2C5D275DB13E53EF7D57FFCD75A7F07038B76425717929366F3B5DC941A6F673EFF7F4F4F494B0C2566C86333C57',
+    'Game Boy': '0F380F3062308BAC0F9BBC0F',
+    'PICO-8': '0000001D2B537E2553008751AB52365F574FC2C3C7FFF1E8FF004DFFA300FFEC2700E43629ADFF83769CFF77A8FFCCAA',
+    'Endesga 32': 'BE4A2FD77643EAD4AAE4A672B86F50733E393E2731A22633E43B44F77622FEAE34FEE76163C74D3E8948265C42193C3E124E890099DB2CE8F5FFFFFFC0CBDC8B9BB45A69883A4466262B44181425FF004468386CB55088F6757AE8B796C28569',
+    'Commodore 64': '000000FFFFFF68372B70A4B26F3D86588D43352879B8C76F6F4F254339009A67594444446C6C6C9AD2846C5EB5959595',
+    'ZX Spectrum': '0000000000D7D70000D700D700D70000D7D7D7D700D7D7D70000FFFF0000FF00FF00FF0000FFFFFFFF00FFFFFF',
+    'CGA': '00000055FFFFFF55FFFFFFFF',
+    'Black and white': '000000FFFFFF'
+  };
+  for (const k in PALETTES) PALETTES[k] = PALETTES[k].match(/.{6}/g).map(c => '#' + c);
+  return { shade, distance, lookalikes, lightness, parsePalette, PALETTES, clamp, parseHex, rgb, hsvToHex, hexToHsv, hexToHsl, hslToHex, mix, name, matches, gradients, SCHEMES };
 })();
 if (typeof module !== 'undefined') module.exports = Color;

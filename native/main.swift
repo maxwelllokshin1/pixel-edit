@@ -18,7 +18,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         web.navigationDelegate = self
         window = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Pixel Edit"
-        window.minSize = NSSize(width: 860, height: 560)
+        window.minSize = NSSize(width: 1000, height: 640)
         window.contentView = web
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -33,7 +33,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         ready = true
-        if let url = pending { pending = nil; openURL(url) }
+        var file: Any = NSNull()
+        if let url = pending {
+            pending = nil
+            do { file = try payload(url) } catch { NSAlert(error: error).runModal() }
+        }
+        web.callAsyncJavaScript("await PE.start(f)", arguments: ["f": file], in: nil, in: .page) { _ in }
     }
     // The editor only ever shows its own page.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -79,7 +84,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             reply(nil, nil)
         case "open":
             let panel = NSOpenPanel()
-            panel.allowedContentTypes = (m["project"] as? Bool == true ? [projectType] : []) + [.png, .jpeg, .gif, .bmp, .webP, .tiff, .heic]
+            panel.allowedContentTypes = m["kind"] as? String == "palette"
+                ? ["hex", "gpl", "pal", "txt", "png", "gif"].compactMap { UTType(filenameExtension: $0) }
+                : (m["project"] as? Bool == true ? [projectType] : []) + [.png, .jpeg, .gif, .bmp, .webP, .tiff, .heic]
             panel.beginSheetModal(for: window) { r in
                 guard r == .OK, let url = panel.url else { return reply(nil, nil) }
                 do { reply(try self.payload(url), nil) } catch { reply(nil, error.localizedDescription) }
@@ -89,17 +96,35 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             func write(_ url: URL) {
                 do {
                     try data.write(to: url, options: .atomic)
+                    if let side = m["side"] as? String {
+                        let json = url.deletingPathExtension().appendingPathExtension("json")
+                        let name = url.lastPathComponent.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+                        if mayReplace(json) { try side.replacingOccurrences(of: "__IMAGE__", with: name).write(to: json, atomically: true, encoding: .utf8) }
+                    }
                     if ext == "pixeledit" { NSDocumentController.shared.noteNewRecentDocumentURL(url) }
                     reply(["path": url.path, "name": url.deletingPathExtension().lastPathComponent], nil)
                 } catch { reply(nil, error.localizedDescription) }
             }
             if let path = m["path"] as? String { return write(URL(fileURLWithPath: path)) }
             let panel = NSSavePanel()
-            panel.allowedContentTypes = [ext == "png" ? .png : projectType]
+            panel.allowedContentTypes = [ext == "png" ? .png : ext == "gif" ? .gif : ext == "hex" ? (UTType(filenameExtension: "hex") ?? .data) : projectType]
             panel.nameFieldStringValue = (m["name"] as? String ?? "Untitled") + "." + ext
             panel.beginSheetModal(for: window) { r in
                 if r == .OK, let url = panel.url { write(url) } else { reply(nil, nil) }
             }
+        case "openPath":
+            guard let path = m["path"] as? String else { return reply(nil, "No file") }
+            reply(try? payload(URL(fileURLWithPath: path)), nil)
+        case "prefsRead", "safeRead":
+            reply(try? String(contentsOf: support(action == "safeRead" ? "recovery.json" : "settings.json"), encoding: .utf8), nil)
+        case "prefsWrite", "safeWrite":
+            do {
+                try (m["text"] as? String ?? "").write(to: support(action == "safeWrite" ? "recovery.json" : "settings.json"), atomically: true, encoding: .utf8)
+                reply(nil, nil)
+            } catch { reply(nil, error.localizedDescription) }
+        case "safeClear":
+            if let url = try? support("recovery.json") { try? FileManager.default.removeItem(at: url) }
+            reply(nil, nil)
         case "copy":
             guard let text = m["data"] as? String, let data = Data(base64Encoded: text) else { return reply(nil, "Nothing to copy") }
             NSPasteboard.general.clearContents()
@@ -111,6 +136,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             reply(png.map { ["data": $0.base64EncodedString()] }, nil)
         default: reply(nil, "Unknown action")
         }
+    }
+
+    // Settings and the recovery copy live in ~/Library/Application Support/Pixel Edit.
+    func support(_ name: String) throws -> URL {
+        let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Pixel Edit")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(name)
+    }
+    func mayReplace(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Replace \"\(url.lastPathComponent)\"?"
+        alert.informativeText = "A data file with this name is already there."
+        alert.addButton(withTitle: "Replace"); alert.addButton(withTitle: "Keep the old one")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     // MARK: Menus
@@ -136,11 +176,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
         let line = { NSMenuItem.separator() }
-        menu("Pixel Edit", [sys("About Pixel Edit", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), line(), sys("Hide Pixel Edit", #selector(NSApplication.hide(_:)), "h"), sys("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), line(), sys("Quit Pixel Edit", #selector(NSApplication.terminate(_:)), "q")])
-        menu("File", [cmd("New…", "new", "n"), cmd("Open…", "open", "o"), cmd("Add Picture…", "import", "i"), line(), cmd("Save", "save", "s"), cmd("Save As…", "saveAs", "s", [.command, .shift]), cmd("Export PNG…", "export", "e"), line(), sys("Close", #selector(NSWindow.performClose(_:)), "w")])
-        menu("Edit", [cmd("Undo", "undo", "z"), cmd("Redo", "redo", "z", [.command, .shift]), line(), cmd("Cut", "cut", "x"), cmd("Copy", "copy", "c"), cmd("Paste", "paste", "v"), line(), cmd("Select All", "selectAll", "a"), cmd("Deselect", "deselect", "d")])
+        menu("Pixel Edit", [sys("About Pixel Edit", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), cmd("Shortcuts…", "keys", ","), line(), sys("Hide Pixel Edit", #selector(NSApplication.hide(_:)), "h"), sys("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), line(), sys("Quit Pixel Edit", #selector(NSApplication.terminate(_:)), "q")])
+        menu("File", [cmd("Start Screen", "start", "n", [.command, .shift]), cmd("New…", "new", "n"), cmd("Open…", "open", "o"), cmd("Add Picture…", "import", "i"), line(), cmd("Save", "save", "s"), cmd("Save As…", "saveAs", "s", [.command, .shift]), cmd("Export PNG…", "export", "e"), cmd("Make GIF…", "gif", "e", [.command, .shift]), cmd("Export Sprite Sheet…", "sheet"), line(), sys("Close", #selector(NSWindow.performClose(_:)), "w")])
+        menu("Edit", [cmd("Undo", "undo", "z"), cmd("Redo", "redo", "z", [.command, .shift]), line(), cmd("Cut", "cut", "x"), cmd("Copy", "copy", "c"), cmd("Paste", "paste", "v"), line(), cmd("Select All", "selectAll", "a"), cmd("Deselect", "deselect", "d"), line(), cmd("Swap Color…", "recolor"), cmd("Choose Palette…", "palettes")])
         menu("Image", [cmd("Resize…", "resize", "r"), cmd("Crop to Selection", "crop"), line(), cmd("Flip Sideways", "flipH"), cmd("Flip Upside Down", "flipV"), cmd("Rotate", "rotate")])
-        menu("View", [cmd("Zoom In", "zoomIn", "="), cmd("Zoom Out", "zoomOut", "-"), cmd("Fit", "fit", "0"), cmd("Grid", "grid", "'"), line(), sys("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
+        menu("Animation", [cmd("Play or Stop", "play"), line(), cmd("Add Empty Frame", "frameAdd"), cmd("Copy Frame", "frameDup"), cmd("Delete Frame", "frameDel"), cmd("Name Frames…", "nameFrames"), cmd("Show Layer in Every Frame", "shareLayer"), line(), cmd("Previous Frame", "framePrev"), cmd("Next Frame", "frameNext")])
+        menu("View", [cmd("Zoom In", "zoomIn", "="), cmd("Zoom Out", "zoomOut", "-"), cmd("Fit", "fit", "0"), cmd("Grid", "grid", "'"), cmd("Tile Mode", "tile", "t"), cmd("Actual Size Preview", "mini"), line(), sys("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
         menu("Window", [sys("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), sys("Zoom", #selector(NSWindow.performZoom(_:)))])
         NSApp.mainMenu = bar
     }
