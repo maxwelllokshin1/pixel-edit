@@ -1,0 +1,25 @@
+#!/bin/sh
+# Opens Pixel Edit in its own window using an installed browser.
+page=$(dirname "$(readlink -f "$0")")/../share/pixel-edit/pixel-edit.html
+
+link() { printf 'file://%s' "$(readlink -f "$1" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g')"; }
+
+# Browsers installed as snaps cannot read system folders, so give them a copy in their own folder.
+url_for() {
+    case "$1" in chromium*) snap=chromium ;; brave*) snap=brave ;; firefox*) snap=firefox ;; *) snap= ;; esac
+    if [ -n "$snap" ] && [ -e "${SNAP_BIN:-/snap/bin}/$snap" ]; then
+        dir=$HOME/snap/$snap/common
+        mkdir -p "$dir" && cp "$page" "$dir/pixel-edit.html" && link "$dir/pixel-edit.html" && return
+    fi
+    link "$page"
+}
+
+for browser in google-chrome-stable google-chrome microsoft-edge-stable microsoft-edge brave-browser brave vivaldi-stable chromium chromium-browser; do
+    if command -v "$browser" >/dev/null 2>&1; then
+        exec "$browser" --app="$(url_for "$browser")" --class=pixel-edit --window-size=1280,860
+    fi
+done
+for browser in firefox firefox-esr; do
+    if command -v "$browser" >/dev/null 2>&1; then exec "$browser" "$(url_for firefox)"; fi
+done
+exec xdg-open "$(readlink -f "$page")"

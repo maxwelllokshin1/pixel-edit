@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: maxwelllokshin1.PixelEdit
+PackageVersion: @VERSION@
+MinimumOSVersion: 10.0.0.0
+InstallerType: nullsoft
+Scope: user
+UpgradeBehavior: install
+ProductCode: PixelEdit
+Installers:
+- Architecture: neutral
+  InstallerUrl: https://github.com/maxwelllokshin1/pixel-edit/releases/download/v@VERSION@/PixelEdit-Setup.exe
+  InstallerSha256: @HASH@
+ManifestType: installer
+ManifestVersion: 1.6.0

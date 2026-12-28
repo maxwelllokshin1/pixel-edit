@@ -1,0 +1,61 @@
+# Builds the Windows and Linux packages and tries them on real machines.
+# Pushing a tag such as v1.0.0 also publishes them as a GitHub release.
+name: Packages
+on:
+  push:
+    branches: [master]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: |
+          case "$GITHUB_REF" in refs/tags/v*) v=${GITHUB_REF_NAME#v} ;; *) v=0.0.1 ;; esac
+          packaging/build.sh "$v"
+      - uses: actions/upload-artifact@v4
+        with: { name: packages, path: out }
+
+  linux:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - run: sudo apt-get update && packaging/linux/test.sh out
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - shell: pwsh
+        run: packaging/windows/test.ps1 out/PixelEdit-Setup.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out && zip -qr winget-manifests.zip winget)
+          cp "dist/Pixel Edit for Mac.zip" out/PixelEdit-Mac.zip
+          gh release create "$GITHUB_REF_NAME" --title "Pixel Edit ${GITHUB_REF_NAME#v}" --generate-notes \
+            out/PixelEdit-Setup.exe out/pixel-edit.deb out/pixel-edit-linux.tar.gz out/PixelEdit-Mac.zip out/winget-manifests.zip

@@ -235,13 +235,27 @@ function layerCanvas(l) {
   if (c.src !== l.data) { c.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(l.data.buffer), doc.w, doc.h), 0, 0); c.src = l.data; }
   return c.canvas;
 }
+// Stack layers by arithmetic, not by drawing each through a shared scratch canvas: Safari's engine
+// can run those draws late and lose layers.
+function flatten(layers) {
+  const out = new Uint32Array(doc.w * doc.h);
+  for (const l of layers) {
+    if (!l.visible || !l.opacity) continue;
+    for (let i = 0; i < out.length; i++) {
+      const v = l.data[i], a = (v >>> 24) / 255 * l.opacity; if (!a) continue;
+      if (a === 1) { out[i] = v; continue; }
+      const u = out[i], b = (u >>> 24) / 255 * (1 - a), t = a + b, c = s => Math.round(((v >> s & 255) * a + (u >> s & 255) * b) / t);
+      out[i] = (Math.round(t * 255) << 24 | c(16) << 16 | c(8) << 8 | c(0)) >>> 0;
+    }
+  }
+  return out;
+}
 // A whole frame as one picture, redrawn only when something in it changed.
 const frameCache = new Map();
 function frameCanvas(f) {
   const sig = [doc.w, doc.h, ...f.layers.flatMap(l => [l.data, l.visible, l.opacity])], old = frameCache.get(f.id);
   if (old && old.sig.length === sig.length && old.sig.every((v, i) => v === sig[i])) return old.canvas;
-  const canvas = el('canvas', { width: doc.w, height: doc.h }), g = canvas.getContext('2d'), tmp = el('canvas', { width: doc.w, height: doc.h }), t = tmp.getContext('2d');
-  for (const l of f.layers) if (l.visible) { t.putImageData(new ImageData(new Uint8ClampedArray(l.data.buffer), doc.w, doc.h), 0, 0); g.globalAlpha = l.opacity; g.drawImage(tmp, 0, 0); }
+  const canvas = canvasOf(flatten(f.layers), doc.w, doc.h);
   frameCache.set(f.id, { sig, canvas }); return canvas;
 }
 function composite() {
@@ -576,7 +590,7 @@ function renderColor() {
   const found = Color.matches(base, scheme, count), box = $('#matches');
   hideTip(); box.replaceChildren(...found.map(m => pickable(swatch(m.hex, { title: m.label, colors: [m.hex], text: m.tip }, m.label), m.hex)));
   $('#basechip').style.background = base;
-  tips.set($('#basechip'), { title: `${cap(Color.name(base))} goes well with`, colors: found.map(m => m.hex), labels: found.map(m => m.label), text: `Matched to ${base}. Hover a color below to see how to use it.` });
+  tips.set($('#basechip'), { title: `${cap(Color.name(base))} goes well with`, colors: found.map(m => m.hex), labels: found.map(m => m.label), text: 'Hover a color below to see how to use it.' });
   $('#rebase').hidden = primary === base; $('#count').textContent = count; $('#less').disabled = count <= 2; $('#more').disabled = count >= 5;
   gradList = Color.gradients(base, secondary, count);
   $('#grads').replaceChildren(...gradList.map(g => {

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pixel Edit
+Comment=Draw and animate pixel art
+Exec=pixel-edit
+Icon=pixel-edit
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+Keywords=pixel;sprite;gif;art;
+StartupWMClass=pixel-edit

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: maxwelllokshin1.PixelEdit
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: maxwelllokshin1
+PublisherUrl: https://github.com/maxwelllokshin1
+PackageName: Pixel Edit
+PackageUrl: https://github.com/maxwelllokshin1/pixel-edit
+License: Copyright (c) maxwelllokshin1
+ShortDescription: Pixel art editor with layers, animation and matching colors
+Moniker: pixel-edit
+Tags:
+- animation
+- gif
+- pixel-art
+- sprite
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
